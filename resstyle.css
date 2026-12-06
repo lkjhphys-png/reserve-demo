@@ -184,3 +184,94 @@ footer {
     font-size: 18px;
   }
 }
+
+/* ==========================
+   階段 4-3：修改預約
+========================== */
+
+.modify-booking-button {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 16px;
+
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #2563eb;
+
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modify-booking-button:hover:not(:disabled) {
+  background: #eff6ff;
+}
+
+.modify-original {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+}
+
+.modify-original strong {
+  color: #1d4ed8;
+}
+
+.modify-original p {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.modify-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.modify-actions button {
+  width: 100%;
+  padding: 13px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#modify-submit-button {
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+#modify-submit-button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+#modify-refresh-button,
+#modify-back-button {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+#modify-refresh-button:hover:not(:disabled),
+#modify-back-button:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.modify-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#modify-message {
+  margin-top: 16px;
+  color: #475569;
+  font-size: 14px;
+}
