@@ -602,6 +602,21 @@ function createBookingCard(booking) {
     createBookingDetail("班級", booking.className),
     createBookingDetail("座號", booking.seatNumber)
   );
+  // 只有有效預約才能修改
+if (booking.status === "已預約" && booking.bookingId) {
+
+  const modifyButton = document.createElement("button");
+
+  modifyButton.type = "button";
+  modifyButton.className = "modify-booking-button";
+  modifyButton.textContent = "修改預約";
+
+  modifyButton.addEventListener("click", () => {
+    openModifyBooking(booking);
+  });
+
+  card.appendChild(modifyButton);
+}
   // 只有有效預約才能顯示取消按鈕
   if (booking.status === "已預約" && booking.bookingId) {
 
@@ -648,6 +663,11 @@ async function showMyBookings() {
   bookingSection.hidden = true;
   formSection.hidden = true;
   successSection.hidden = true;
+  // 同時隱藏修改預約介面
+modifyBookingSection.hidden = true;
+
+// 讓尚未完成的舊載入結果失效
+editingLoadVersion++;
 
   // 顯示我的預約頁面
   myBookingsSection.hidden = false;
@@ -897,5 +917,417 @@ successCancelButton.addEventListener("click", () => {
     successCancelButton,
     successCancelMessage
   );
+
+});
+
+// ==============================
+// 階段 4-3：修改預約前端功能
+// ==============================
+
+let modifyCallbackCounter = 0;
+
+
+// 取得最新可預約時段
+// 沿用原本 doGet 的 JSONP API
+function fetchModifySlots() {
+
+  return new Promise((resolve, reject) => {
+
+    const callbackName =
+      "onModifySlotsLoaded_" +
+      Date.now() + "_" +
+      (++modifyCallbackCounter);
+
+    const script = document.createElement("script");
+    let finished = false;
+
+    const timeout = setTimeout(() => {
+      finish(new Error("讀取時段逾時，請重新整理"));
+    }, 15000);
+
+    function finish(error, data) {
+
+      if (finished) return;
+      finished = true;
+
+      clearTimeout(timeout);
+      script.remove();
+      delete window[callbackName];
+
+      if (error) {
+        reject(error);
+      } else {
+        resolve(data);
+      }
+    }
+
+    window[callbackName] = (result) => {
+
+      if (
+        !result ||
+        !result.ok ||
+        !Array.isArray(result.slots)
+      ) {
+        finish(new Error(
+          result?.message || "無法取得可預約時段"
+        ));
+        return;
+      }
+
+      finish(null, result.slots);
+    };
+
+    script.onerror = () => {
+      finish(new Error("讀取時段失敗"));
+    };
+
+    script.src =
+      API_URL +
+      "?callback=" + encodeURIComponent(callbackName) +
+      "&refresh=" + Date.now();
+
+    document.head.appendChild(script);
+
+  });
+
+}
+
+
+// 開啟修改預約頁面
+async function openModifyBooking(booking) {
+
+  if (editingSubmitting) return;
+
+  if (!googleCredential || !verifiedGoogleEmail) {
+    myBookingsStatus.textContent = "請先完成 Google 登入。";
+    return;
+  }
+
+  if (
+    booking.status !== "已預約" ||
+    !booking.bookingId
+  ) {
+    myBookingsStatus.textContent =
+      "這筆預約目前不允許修改。";
+    return;
+  }
+
+  editingBooking = {
+    bookingId: String(booking.bookingId),
+    date: String(booking.date || ""),
+    time: String(booking.time || "")
+  };
+
+  editingSelectedSlot = null;
+  editingAvailableSlots = [];
+
+  modifyOriginalInfo.textContent =
+    editingBooking.date + "　" + editingBooking.time;
+
+  modifyDateInput.min = getLocalDateString();
+  modifyDateInput.value = "";
+
+  modifySubmitButton.disabled = true;
+  modifyMessage.textContent = "";
+
+  // 切換至修改介面
+  introSection.hidden = true;
+  loginSection.hidden = true;
+  bookingSection.hidden = true;
+  formSection.hidden = true;
+  successSection.hidden = true;
+  myBookingsSection.hidden = true;
+
+  modifyBookingSection.hidden = false;
+
+  modifyBookingSection.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+
+  await loadModifySlots();
+
+}
+
+
+// 重新載入新時段選項
+async function loadModifySlots() {
+
+  const version = ++editingLoadVersion;
+
+  editingSelectedSlot = null;
+  editingAvailableSlots = [];
+
+  modifySubmitButton.disabled = true;
+  modifyRefreshButton.disabled = true;
+  modifySlotsContainer.replaceChildren();
+
+  modifyMessage.textContent =
+    "正在讀取最新可預約時段……";
+
+  try {
+
+    const slots = await fetchModifySlots();
+
+    // 若已返回其他頁面，忽略舊結果
+    if (
+      version !== editingLoadVersion ||
+      modifyBookingSection.hidden
+    ) {
+      return;
+    }
+
+    const today = getLocalDateString();
+
+    editingAvailableSlots = slots
+      .map(slot => ({
+        id: String(slot.id || "").trim(),
+        date: normalizeDate(String(slot.date || "")),
+        time: String(slot.time || "").trim()
+      }))
+      .filter(slot =>
+        slot.id &&
+        slot.date >= today &&
+        slot.time
+      );
+
+    // 找出所有仍有開放時段的日期
+    const dates = [
+      ...new Set(
+        editingAvailableSlots.map(slot => slot.date)
+      )
+    ].sort();
+
+    modifyDateInput.min = today;
+
+    // 保留仍然有效的日期選擇
+    if (!dates.includes(modifyDateInput.value)) {
+      modifyDateInput.value = dates[0] || "";
+    }
+
+    renderModifySlots();
+
+  } catch (error) {
+
+    if (version !== editingLoadVersion) return;
+
+    modifyMessage.textContent =
+      "讀取失敗：" + error.message;
+
+    console.error("載入修改時段失敗：", error);
+
+  } finally {
+
+    if (version === editingLoadVersion) {
+      modifyRefreshButton.disabled = false;
+    }
+
+  }
+
+}
+
+
+// 顯示所選日期的可修改時段
+function renderModifySlots() {
+
+  modifySlotsContainer.replaceChildren();
+
+  editingSelectedSlot = null;
+  modifySubmitButton.disabled = true;
+
+  const selectedDate = modifyDateInput.value;
+
+  const available = editingAvailableSlots
+    .filter(slot => slot.date === selectedDate)
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  if (!editingAvailableSlots.length) {
+    modifyMessage.textContent =
+      "目前沒有符合預約規則的開放時段。";
+    return;
+  }
+
+  if (!available.length) {
+    modifyMessage.textContent =
+      "這個日期目前沒有可預約時段。";
+    return;
+  }
+
+  modifyMessage.textContent =
+    "請選擇一個新的預約時段。";
+
+  available.forEach(slot => {
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = "slot-button modify-slot-button";
+    button.textContent = slot.time;
+    button.setAttribute("aria-pressed", "false");
+
+    button.addEventListener("click", () => {
+
+      modifySlotsContainer
+        .querySelectorAll(".modify-slot-button")
+        .forEach(item => {
+          item.classList.remove("selected");
+          item.setAttribute("aria-pressed", "false");
+        });
+
+      button.classList.add("selected");
+      button.setAttribute("aria-pressed", "true");
+
+      editingSelectedSlot = slot;
+
+      modifySubmitButton.disabled = false;
+
+      modifyMessage.textContent =
+        "新的預約時段：" +
+        slot.date + " " + slot.time;
+
+    });
+
+    modifySlotsContainer.appendChild(button);
+
+  });
+
+}
+
+
+// 修改日期時更新時段
+modifyDateInput.addEventListener(
+  "change",
+  renderModifySlots
+);
+
+
+// 重新整理可預約時段
+modifyRefreshButton.addEventListener(
+  "click",
+  loadModifySlots
+);
+
+
+// 返回我的預約
+modifyBackButton.addEventListener("click", () => {
+
+  if (editingSubmitting) return;
+
+  editingLoadVersion++;
+
+  editingBooking = null;
+  editingSelectedSlot = null;
+
+  showMyBookings();
+
+});
+
+
+// 正式送出修改請求
+modifySubmitButton.addEventListener("click", async () => {
+
+  if (editingSubmitting) return;
+
+  if (!googleCredential || !verifiedGoogleEmail) {
+    modifyMessage.textContent =
+      "請先重新登入 Google 帳號。";
+    return;
+  }
+
+  if (!editingBooking || !editingSelectedSlot) {
+    modifyMessage.textContent =
+      "請先選擇新的預約時段。";
+    return;
+  }
+
+  const bookingId = editingBooking.bookingId;
+  const newSlotId = editingSelectedSlot.id;
+
+  const confirmed = window.confirm(
+    "確定要修改預約嗎？\n\n" +
+    "原預約：" +
+    editingBooking.date + " " +
+    editingBooking.time + "\n" +
+    "新預約：" +
+    editingSelectedSlot.date + " " +
+    editingSelectedSlot.time + "\n\n" +
+    "修改成功後，原時段將重新開放。"
+  );
+
+  if (!confirmed) return;
+
+  editingSubmitting = true;
+
+  modifySubmitButton.disabled = true;
+  modifyBackButton.disabled = true;
+  modifyRefreshButton.disabled = true;
+
+  modifyMessage.textContent =
+    "正在修改預約，請勿重複操作……";
+
+  try {
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      redirect: "follow",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify({
+        action: "modifyBooking",
+        credential: googleCredential,
+        bookingId: bookingId,
+        newSlotId: newSlotId
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(
+        result.message || "修改預約失敗"
+      );
+    }
+
+    console.log("預約修改成功：", {
+      date: result.date,
+      time: result.time,
+      slotId: result.slotId
+    });
+
+    // 修改成功後，返回我的預約並重新查詢
+    await showMyBookings();
+
+    if (
+      !myBookingsSection.hidden &&
+      !myBookingsStatus.textContent.startsWith("讀取失敗")
+    ) {
+      myBookingsStatus.textContent =
+        "預約已修改成功，以下為最新預約紀錄。";
+    }
+
+    editingBooking = null;
+    editingSelectedSlot = null;
+
+  } catch (error) {
+
+    modifyMessage.textContent =
+      "修改失敗：" + error.message +
+      "。請確認原預約紀錄後再重試。";
+
+    console.error("修改預約失敗：", error);
+
+  } finally {
+
+    editingSubmitting = false;
+
+    modifySubmitButton.disabled =
+      !editingSelectedSlot ||
+      modifyBookingSection.hidden;
+
+    modifyBackButton.disabled = false;
+    modifyRefreshButton.disabled = false;
+
+  }
 
 });
