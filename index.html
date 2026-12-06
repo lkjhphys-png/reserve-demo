@@ -213,6 +213,74 @@
   </div>
 
 </section>
+
+
+<!-- 修改預約介面 -->
+<section
+  class="panel"
+  id="modify-booking-section"
+  hidden
+>
+  <h2>修改預約</h2>
+
+  <p>請選擇新的日期與時段。</p>
+
+  <div class="modify-original">
+    <strong>原預約</strong>
+    <p id="modify-original-info"></p>
+  </div>
+
+  <label for="modify-booking-date">
+    新的預約日期
+  </label>
+
+  <input
+    type="date"
+    id="modify-booking-date"
+  >
+
+  <p>選擇新的預約時段</p>
+
+  <div
+    id="modify-slots"
+    class="slots"
+  ></div>
+
+  <p
+    id="modify-message"
+    role="status"
+    aria-live="polite"
+  ></p>
+
+  <div class="modify-actions">
+
+    <button
+      type="button"
+      id="modify-submit-button"
+      disabled
+    >
+      確認修改預約
+    </button>
+
+    <button
+      type="button"
+      id="modify-refresh-button"
+    >
+      重新整理可預約時段
+    </button>
+
+    <button
+      type="button"
+      id="modify-back-button"
+    >
+      返回我的預約
+    </button>
+
+  </div>
+
+</section>
+
+    
     <p class="notice">
       預約資料會儲存於系統，教師電子郵件通知功能尚未啟用。
     </p>
