@@ -24,6 +24,48 @@ const refreshBookingsButton = document.querySelector("#refresh-bookings-button")
 const backToBookingButton = document.querySelector("#back-to-booking-button");
 
 const introSection = document.querySelector(".intro");
+// ==============================
+// 修改預約介面
+// ==============================
+
+const modifyBookingSection =
+  document.querySelector("#modify-booking-section");
+
+const modifyOriginalInfo =
+  document.querySelector("#modify-original-info");
+
+const modifyDateInput =
+  document.querySelector("#modify-booking-date");
+
+const modifySlotsContainer =
+  document.querySelector("#modify-slots");
+
+const modifyMessage =
+  document.querySelector("#modify-message");
+
+const modifySubmitButton =
+  document.querySelector("#modify-submit-button");
+
+const modifyRefreshButton =
+  document.querySelector("#modify-refresh-button");
+
+const modifyBackButton =
+  document.querySelector("#modify-back-button");
+
+// 目前正在修改的預約
+let editingBooking = null;
+
+// 目前選中的新時段
+let editingSelectedSlot = null;
+
+// 後端回傳的可修改目標時段
+let editingAvailableSlots = [];
+
+// 避免重複送出
+let editingSubmitting = false;
+
+// 防止過期載入結果覆蓋新畫面
+let editingLoadVersion = 0;
 // 取消預約介面
 const successCancelButton = document.querySelector("#success-cancel-button");
 const successCancelMessage = document.querySelector("#success-cancel-message");
