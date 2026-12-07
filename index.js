@@ -102,7 +102,9 @@ function initializeGoogleLogin() {
 
     callback: async function (response) {
 
-  googleCredential = response.credential;
+  const verifyingCredential = response.credential;
+  googleCredential = verifyingCredential;
+  document.querySelector("#student-email").value = "";
   verifiedGoogleEmail = null;
   // 驗證完成前，不開放查詢
   myBookingsButton.hidden = true;
@@ -120,11 +122,12 @@ function initializeGoogleLogin() {
       },
       body: JSON.stringify({
         action: "verifyGoogleToken",
-        credential: googleCredential
+        credential: verifyingCredential
       })
     });
 
     const data = await result.json();
+    if (googleCredential !== verifyingCredential) return;
 
     if (!result.ok || !data.ok) {
       throw new Error(data.message || "身分驗證失敗");
@@ -144,10 +147,10 @@ emailInput.readOnly = true;
 
 loginStatus.textContent =
   `登入成功：${verifiedGoogleEmail}`;
-    console.log("Google 後端驗證成功");
 
   } catch (error) {
 
+    if (googleCredential !== verifyingCredential) return;
     googleCredential = null;
     verifiedGoogleEmail = null;
     const emailInput = document.querySelector("#student-email");
@@ -466,7 +469,6 @@ successCancelMessage.textContent = "";
     // 10. 顯示預約成功介面
     successSection.hidden = false;
 
-    console.log("預約成功：", result);
 
   } catch (error) {
 
@@ -521,34 +523,6 @@ successCancelMessage.textContent = "";
 // 網頁載入後讀取試算表
 loadSlots();
 
-async function testPostConnection() {
-  try {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      redirect: "follow",
-      headers: {
-        "Content-Type": "text/plain;charset=utf-8"
-      },
-      body: JSON.stringify({
-        action: "ping"
-      })
-    });
-
-    const result = await response.json();
-
-    if (!response.ok || !result.ok) {
-      throw new Error(result.message || "後端回應失敗");
-    }
-
-    console.log("POST 測試成功：", result);
-
-  } catch (error) {
-    console.error("POST 測試失敗：", error);
-  }
-}
-
-// 暫時測試一次
-testPostConnection();
 
 
 // ==============================
@@ -726,7 +700,6 @@ editingLoadVersion++;
       myBookingsList.appendChild(card);
     });
 
-    console.log("我的預約載入成功，共", bookings.length, "筆");
 
   } catch (error) {
 
@@ -865,10 +838,6 @@ async function cancelBookingFromUI(
       throw new Error(result.message || "取消預約失敗");
     }
 
-    console.log("取消預約成功：", {
-      status: result.status,
-      alreadyCancelled: result.alreadyCancelled === true
-    });
 
     // 若取消的是剛建立的那筆預約
     if (latestBookingId === id) {
@@ -1289,11 +1258,6 @@ modifySubmitButton.addEventListener("click", async () => {
       );
     }
 
-    console.log("預約修改成功：", {
-      date: result.date,
-      time: result.time,
-      slotId: result.slotId
-    });
 
     // 修改成功後，返回我的預約並重新查詢
     await showMyBookings();
